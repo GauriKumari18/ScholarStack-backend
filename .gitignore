@@ -53,7 +53,7 @@ Thumbs.db
 # =========================================================================
 # 5. Security Guardrails (Crucial for backend apps)
 # =========================================================================
-# Prevents you from accidentally pushing database credentials or API keys
+# Prevents from accidentally pushing database credentials or API keys
 .env
 .env.local
 application-local.properties
