@@ -10,14 +10,11 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 public class BidRequest {
-
     private Long projectId;
-
     private Long freelancerId;
-
     private Double proposedAmount;
-
     private String proposal;
+
 
     private Integer estimatedDays;
 

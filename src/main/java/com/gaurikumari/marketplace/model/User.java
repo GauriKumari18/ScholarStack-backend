@@ -68,6 +68,12 @@ public class User {
     @OneToMany(mappedBy = "freelancer")
     private List<Bid> bids;
 
+    @Column(nullable = false)
+    private boolean enabled = true;
+
+    @Column(nullable = false)
+    private boolean emailVerified = false;
+
 
 
     public String getName() {

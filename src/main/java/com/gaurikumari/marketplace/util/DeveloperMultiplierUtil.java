@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 public class DeveloperMultiplierUtil {
 
     /**
-     * Returns the cost multiplier for a given developer level.
+      Returns the cost multiplier for a given developer level.
      */
     public double getMultiplier(DeveloperLevel developerLevel) {
         if (developerLevel == null) {
