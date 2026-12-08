@@ -3,6 +3,7 @@ package com.gaurikumari.marketplace.security;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
+import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import com.gaurikumari.marketplace.model.User;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,7 +22,7 @@ public class JwtUtil {
     private long expirationMs;
 
     private Key getSigningKey() {
-        return Keys.hmacShaKeyFor(secretKey.getBytes());
+        return Keys.hmacShaKeyFor(Decoders.BASE64.decode(secretKey));
     }
 
     // Generate JWT token from User
