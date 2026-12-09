@@ -70,6 +70,7 @@
 			<artifactId>spring-boot-starter-validation</artifactId>
 		</dependency>
 
+
 		<dependency>
 			<groupId>io.jsonwebtoken</groupId>
 			<artifactId>jjwt-api</artifactId>
@@ -88,6 +89,7 @@
 			<scope>runtime</scope>
 		</dependency>
 	</dependencies>
+
 
 
 	<build>
