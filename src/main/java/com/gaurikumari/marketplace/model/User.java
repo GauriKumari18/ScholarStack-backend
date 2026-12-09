@@ -1,4 +1,4 @@
-package  com.gaurikumari.marketplace.model;
+package com.gaurikumari.marketplace.model;
 
 import com.gaurikumari.marketplace.enums.UserRole;
 import jakarta.persistence.*;
@@ -10,7 +10,6 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 @Getter
 @Setter
@@ -56,6 +55,11 @@ public class User {
     @Column(name = "role", nullable = false, length = 50)
     private UserRole role;
 
+    // Admin-controlled. Disabled accounts can't log in and existing tokens stop working.
+    // The DB default lets Hibernate add this column to a table that already has rows.
+    @Column(name = "enabled", nullable = false, columnDefinition = "BOOLEAN DEFAULT TRUE")
+    private boolean enabled = true;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -64,19 +68,4 @@ public class User {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
-
-    @OneToMany(mappedBy = "freelancer")
-    private List<Bid> bids;
-
-    @Column(nullable = false)
-    private boolean enabled = true;
-
-    @Column(nullable = false)
-    private boolean emailVerified = false;
-
-
-
-    public String getName() {
-        return this.fullName;
-    }
 }

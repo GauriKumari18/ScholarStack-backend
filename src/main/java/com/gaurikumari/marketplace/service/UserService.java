@@ -1,10 +1,23 @@
 package com.gaurikumari.marketplace.service;
 
-import com.gaurikumari.marketplace.dto.Request.RegisterRequest;
+import com.gaurikumari.marketplace.dto.Request.UpdateProfileRequest;
 import com.gaurikumari.marketplace.dto.Response.UserResponse;
+
+import java.util.List;
 
 public interface UserService {
 
-    UserResponse registerUser(RegisterRequest request);
+    UserResponse getCurrentUserProfile();
+
+    UserResponse updateCurrentUserProfile(UpdateProfileRequest request);
+
+    UserResponse getUserById(Long id);
+
+    // ---- admin ----
+    List<UserResponse> getAllUsers();
+
+    UserResponse updateUserStatus(Long id, boolean enabled);
+
+    void deleteUser(Long id);
 
 }

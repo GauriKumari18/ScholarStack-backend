@@ -1,11 +1,9 @@
 package com.gaurikumari.marketplace.dto.Response;
 
 import com.gaurikumari.marketplace.enums.UserRole;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 
+@Builder
 @Getter
 @Setter
 @NoArgsConstructor
@@ -13,6 +11,8 @@ import lombok.Setter;
 public class AuthResponse {
 
     private String token;
+    @Builder.Default
+    private String tokenType = "Bearer";
 
     private Long userId;
 
@@ -21,5 +21,7 @@ public class AuthResponse {
     private String email;
 
     private UserRole role;
+
+    private Long expiresIn;
 
 }

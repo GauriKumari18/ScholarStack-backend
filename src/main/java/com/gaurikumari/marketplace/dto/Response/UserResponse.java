@@ -26,7 +26,15 @@ public class UserResponse {
 
     private Double rating;
 
+    private String profilePicture;
+
+    private String githubUrl;
+
+    private String linkedinUrl;
+
     private UserRole role;
+
+    private Boolean enabled;
 
     private LocalDateTime createdAt;
 

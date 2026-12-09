@@ -1,6 +1,7 @@
 package com.gaurikumari.marketplace.dto.Response;
 
 import com.gaurikumari.marketplace.enums.ProjectComplexity;
+import com.gaurikumari.marketplace.enums.ProjectStatus;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -28,12 +29,12 @@ public class ProjectResponse {
 
     private ProjectComplexity complexity;
 
-    private String status;
+    private ProjectStatus status;
+
+    private Long clientId;
 
     private String clientName;
 
     private LocalDateTime createdAt;
 
-    public void setClientId(Long id) {
-    }
 }

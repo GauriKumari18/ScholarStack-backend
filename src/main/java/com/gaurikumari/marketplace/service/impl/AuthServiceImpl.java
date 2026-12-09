@@ -3,13 +3,20 @@ package com.gaurikumari.marketplace.service.impl;
 import com.gaurikumari.marketplace.dto.Request.LoginRequest;
 import com.gaurikumari.marketplace.dto.Request.RegisterRequest;
 import com.gaurikumari.marketplace.dto.Response.AuthResponse;
-import com.gaurikumari.marketplace.security.JwtUtil;
-import lombok.RequiredArgsConstructor;
+import com.gaurikumari.marketplace.enums.UserRole;
+import com.gaurikumari.marketplace.exception.EmailAlreadyExistExeption;
+import com.gaurikumari.marketplace.exception.UnauthorizedOperationException;
 import com.gaurikumari.marketplace.model.User;
+import com.gaurikumari.marketplace.repository.UserRepository;
+import com.gaurikumari.marketplace.security.CustomUserDetails;
+import com.gaurikumari.marketplace.security.JwtService;
+import com.gaurikumari.marketplace.service.AuthService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import com.gaurikumari.marketplace.repository.UserRepository;
-import com.gaurikumari.marketplace.service.AuthService;
 
 @Service
 @RequiredArgsConstructor
@@ -17,17 +24,21 @@ public class AuthServiceImpl implements AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final JwtUtil jwtUtil;
+    private final AuthenticationManager authenticationManager;
+    private final JwtService jwtService;
 
     @Override
     public AuthResponse register(RegisterRequest request) {
 
-        // 1. Check email already exists
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new RuntimeException("Email already registered: " + request.getEmail());
+        // ADMIN accounts are never created through public registration
+        if (request.getRole() == UserRole.ADMIN) {
+            throw new UnauthorizedOperationException("Admin accounts cannot be created through registration");
         }
 
-        // 2. Convert DTO → Entity
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw new EmailAlreadyExistExeption(request.getEmail());
+        }
+
         User user = new User();
         user.setFullName(request.getFullName());
         user.setEmail(request.getEmail());
@@ -36,33 +47,23 @@ public class AuthServiceImpl implements AuthService {
         user.setBio(request.getBio());
         user.setRole(request.getRole());
 
-        // 3. Save user
         User savedUser = userRepository.save(user);
 
-        // 4. Generate token immediately after registration
-        String token = jwtUtil.generateToken(savedUser);
-
-        // 5. Return AuthResponse
+        String token = jwtService.generateToken(new CustomUserDetails(savedUser));
         return buildAuthResponse(savedUser, token);
     }
 
     @Override
     public AuthResponse login(LoginRequest request) {
 
-        // 1. Find user by email
-        User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new RuntimeException("User not found with email: " + request.getEmail()));
+        // Throws BadCredentialsException for wrong email OR wrong password
+        Authentication authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword()));
 
-        // 2. Check password
-        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            throw new RuntimeException("Invalid password");
-        }
+        CustomUserDetails principal = (CustomUserDetails) authentication.getPrincipal();
+        String token = jwtService.generateToken(principal);
 
-        // 3. Generate JWT token
-        String token = jwtUtil.generateToken(user);
-
-        // 4. Return AuthResponse
-        return buildAuthResponse(user, token);
+        return buildAuthResponse(principal.getUser(), token);
     }
 
     private AuthResponse buildAuthResponse(User user, String token) {
