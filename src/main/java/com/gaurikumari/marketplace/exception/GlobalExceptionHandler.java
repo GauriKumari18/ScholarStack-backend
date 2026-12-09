@@ -4,6 +4,7 @@ import com.gaurikumari.marketplace.dto.Response.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -31,7 +32,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({
             UserNotFoundException.class,
             ProjectNotFoundException.class,
-            BidNotFoundException.class
+            BidNotFoundException.class,
+            MilestoneNotFoundException.class,
+            NotificationNotFoundException.class
     })
     public ResponseEntity<ErrorResponse> handleNotFound(RuntimeException ex,
                                                         HttpServletRequest request) {
@@ -52,6 +55,14 @@ public class GlobalExceptionHandler {
                                                              HttpServletRequest request) {
         return build(HttpStatus.CONFLICT,
                 "This operation conflicts with existing related data", request);
+    }
+
+    // 409 - two requests changed the same record at once (e.g. two bids accepted simultaneously)
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleOptimisticLock(ObjectOptimisticLockingFailureException ex,
+                                                              HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT,
+                "This record was changed by another request. Please reload and try again.", request);
     }
 
     // 401 - failed login. Same message for unknown email and wrong password,

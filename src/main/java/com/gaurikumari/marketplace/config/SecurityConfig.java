@@ -54,6 +54,30 @@ public class SecurityConfig {
                         // ---- Admin: every method ----
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
+                        // ---- Users ----
+                        .requestMatchers(HttpMethod.DELETE, "/api/users/**").hasRole("ADMIN")
+                        .requestMatchers("/api/users/**").authenticated()
+
+                        // ---- Notifications (service only ever touches the caller's own) ----
+                        .requestMatchers("/api/notifications/**").authenticated()
+
+                        // ---- Milestones and delivery actions (nested under projects) ----
+                        // First match wins: these must stay ABOVE the generic /api/projects/** rules below.
+                        .requestMatchers(HttpMethod.POST, "/api/projects/*/milestones").hasRole("CLIENT")
+                        .requestMatchers(HttpMethod.PUT, "/api/projects/*/milestones/*/start").hasRole("FREELANCER")
+                        .requestMatchers(HttpMethod.PUT, "/api/projects/*/milestones/*/submit").hasRole("FREELANCER")
+                        .requestMatchers(HttpMethod.PUT, "/api/projects/*/milestones/*/approve").hasRole("CLIENT")
+                        .requestMatchers(HttpMethod.PUT, "/api/projects/*/milestones/*/reject").hasRole("CLIENT")
+                        .requestMatchers(HttpMethod.DELETE, "/api/projects/*/milestones/*").hasRole("CLIENT")
+
+                        .requestMatchers(HttpMethod.POST, "/api/projects/*/submit").hasRole("FREELANCER")
+                        .requestMatchers(HttpMethod.POST, "/api/projects/*/approve").hasRole("CLIENT")
+                        .requestMatchers(HttpMethod.POST, "/api/projects/*/cancel").hasAnyRole("CLIENT", "ADMIN")
+
+                        // ---- Project discovery that is role-specific ----
+                        .requestMatchers(HttpMethod.GET, "/api/projects/my").hasRole("CLIENT")
+                        .requestMatchers(HttpMethod.GET, "/api/projects/assigned").hasRole("FREELANCER")
+
                         // ---- Projects ----
                         .requestMatchers(HttpMethod.POST, "/api/projects").hasAnyRole("CLIENT", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/projects/**").hasAnyRole("CLIENT", "ADMIN")
@@ -63,10 +87,11 @@ public class SecurityConfig {
 
                         // ---- Bids ----
                         .requestMatchers(HttpMethod.POST, "/api/bids").hasRole("FREELANCER")
+                        .requestMatchers(HttpMethod.GET, "/api/bids/my").hasRole("FREELANCER")
                         .requestMatchers(HttpMethod.GET, "/api/bids/freelancer/**").hasAnyRole("FREELANCER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/bids/project/**").hasAnyRole("CLIENT", "ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/bids/*/withdraw").hasRole("FREELANCER")
                         .requestMatchers(HttpMethod.PUT, "/api/bids/**").hasAnyRole("CLIENT", "ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/bids/**").hasAnyRole("FREELANCER", "ADMIN")
 
                         // ---- Everything else needs a valid token ----
                         .anyRequest().authenticated()

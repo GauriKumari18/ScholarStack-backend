@@ -69,7 +69,7 @@ public class AuthorizationUtil {
 
     public void requireFreelancer() {
         if (getCurrentUserRole() != UserRole.FREELANCER) {
-            throw new UnauthorizedOperationException("Only freelancers can place bids");
+            throw new UnauthorizedOperationException("Only freelancers can perform this action");
         }
     }
 
@@ -83,6 +83,25 @@ public class AuthorizationUtil {
     public void requireBidOwner(Bid bid) {
         if (!isBidOwner(bid)) {
             throw new UnauthorizedOperationException("You do not have permission to manage this bid");
+        }
+    }
+
+    // Owning client only, no admin bypass
+    public void requireProjectOwner(Project project) {
+        if (!isProjectOwner(project)) {
+            throw new UnauthorizedOperationException("Only the project's client can do this");
+        }
+    }
+
+    // The freelancer hired for this project (set when a bid is accepted)
+    public boolean isAssignedFreelancer(Project project) {
+        return project.getAssignedFreelancer() != null
+                && project.getAssignedFreelancer().getId().equals(getCurrentUserId());
+    }
+
+    public void requireAssignedFreelancer(Project project) {
+        if (!isAssignedFreelancer(project)) {
+            throw new UnauthorizedOperationException("Only the freelancer assigned to this project can do this");
         }
     }
 
