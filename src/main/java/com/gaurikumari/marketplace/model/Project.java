@@ -10,8 +10,8 @@ import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.List;
 
 @Getter
 @Setter
@@ -32,11 +32,12 @@ public class Project {
     @Column(name = "description", length = 3000)
     private String description;
 
-    @Column(name = "budget")
-    private Double budget;
+    // Money is BigDecimal, never double
+    @Column(name = "budget", precision = 12, scale = 2)
+    private BigDecimal budget;
 
     @Column(name = "tech_stack")
-    private List<String> techStack;
+    private String techStack;
 
     @Column(name = "expected_duration")
     private Integer expectedDuration;
@@ -49,26 +50,31 @@ public class Project {
     @Column(name = "status", length = 50)
     private ProjectStatus status;
 
-    //  Market Analysis & Pricing Recommendations
-
-    @Column(name = "suggested_min_price")
-    private Double suggestedMinPrice;
-
-    @Column(name = "suggested_price")
-    private Double suggestedPrice;
-
-    @Column(name = "suggested_max_price")
-    private Double suggestedMaxPrice;
-
-    @Column(name = "difficulty_score")
-    private Integer difficultyScore;
-
-
-
-    // Many projects can belong to one client (User)
+    // The client who owns the project
     @ManyToOne
     @JoinColumn(name = "client_id")
     private User client;
+
+    // The freelancer hired for it. Null until a bid is accepted.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_freelancer_id")
+    private User assignedFreelancer;
+
+    // Delivery (filled when the freelancer submits the work)
+    @Column(name = "submission_description", length = 3000)
+    private String submissionDescription;
+
+    @Column(name = "delivery_notes", length = 3000)
+    private String deliveryNotes;
+
+    @Column(name = "submitted_at")
+    private LocalDateTime submittedAt;
+
+    // Optimistic locking: if two requests change the same project at once (e.g. two bids
+    // accepted simultaneously) the second one fails instead of silently overwriting the first.
+    @Version
+    @Column(name = "version", nullable = false, columnDefinition = "BIGINT DEFAULT 0")
+    private long version;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -77,8 +83,5 @@ public class Project {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
-
-    @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<Bid> bids;
 
 }
