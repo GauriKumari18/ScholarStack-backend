@@ -6,7 +6,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
+
 
 @Getter
 @Setter
@@ -24,7 +26,7 @@ public class BidResponse {
 
     private String freelancerName;
 
-    private Double proposedAmount;
+    private BigDecimal proposedAmount;
 
     private String proposal;
 

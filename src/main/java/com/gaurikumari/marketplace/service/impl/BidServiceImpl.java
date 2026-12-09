@@ -3,8 +3,10 @@ package com.gaurikumari.marketplace.service.impl;
 import com.gaurikumari.marketplace.dto.Request.CreateBidRequest;
 import com.gaurikumari.marketplace.dto.Response.BidResponse;
 import com.gaurikumari.marketplace.enums.BidStatus;
+import com.gaurikumari.marketplace.enums.NotificationType;
 import com.gaurikumari.marketplace.enums.ProjectStatus;
 import com.gaurikumari.marketplace.exception.BidNotFoundException;
+import com.gaurikumari.marketplace.exception.InvalidOperationException;
 import com.gaurikumari.marketplace.exception.ProjectNotFoundException;
 import com.gaurikumari.marketplace.exception.UserNotFoundException;
 import com.gaurikumari.marketplace.mapper.BidMapper;
@@ -16,6 +18,7 @@ import com.gaurikumari.marketplace.repository.ProjectRepository;
 import com.gaurikumari.marketplace.repository.UserRepository;
 import com.gaurikumari.marketplace.security.AuthorizationUtil;
 import com.gaurikumari.marketplace.service.BidService;
+import com.gaurikumari.marketplace.service.NotificationService;
 import com.gaurikumari.marketplace.util.ProjectWorkflowValidator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -33,6 +36,7 @@ public class BidServiceImpl implements BidService {
     private final BidMapper bidMapper;
     private final AuthorizationUtil authorizationUtil;
     private final ProjectWorkflowValidator workflowValidator;
+    private final NotificationService notificationService;
 
     // ---------------------------------------------------------------- create
 
@@ -42,10 +46,13 @@ public class BidServiceImpl implements BidService {
 
         authorizationUtil.requireFreelancer();
 
-        // The bidder is always the logged-in freelancer; a freelancerId in the body is ignored.
+        // The bidder is always the logged-in freelancer; a freelancerId in the body is ignored
         User freelancer = authorizationUtil.getCurrentUser();
         Project project = findProject(request.getProjectId());
 
+        if (project.getClient().getId().equals(freelancer.getId())) {
+            throw new InvalidOperationException("You cannot bid on your own project");
+        }
         if (project.getStatus() == ProjectStatus.CANCELLED) {
             throw new InvalidOperationException("This project has been cancelled and no longer accepts bids");
         }
@@ -53,8 +60,6 @@ public class BidServiceImpl implements BidService {
             throw new InvalidOperationException(
                     "Bids can only be placed on OPEN projects. Current status: " + project.getStatus());
         }
-
-        // One bid per freelancer per project (a withdrawn bid still counts)
         if (bidRepository.findByProjectAndFreelancer(project, freelancer).isPresent()) {
             throw new InvalidOperationException("You have already placed a bid on this project");
         }
@@ -66,13 +71,20 @@ public class BidServiceImpl implements BidService {
         bid.setProposal(request.getProposal());
         bid.setEstimatedDays(request.getEstimatedDays());
         bid.setStatus(BidStatus.PENDING);
+        Bid saved = bidRepository.save(bid);
 
-        return bidMapper.toResponse(bidRepository.save(bid));
+        notificationService.createNotification(
+                project.getClient(),
+                NotificationType.NEW_BID,
+                "New bid received",
+                freelancer.getFullName() + " bid " + saved.getProposedAmount().toPlainString()
+                        + " on \"" + project.getTitle() + "\"");
+
+        return bidMapper.toResponse(saved);
     }
 
     // ------------------------------------------------------------------ read
 
-    // Freelancer: their own bids. The id comes from the token, never from the URL.
     @Override
     @Transactional(readOnly = true)
     public List<BidResponse> getMyBids() {
@@ -84,7 +96,6 @@ public class BidServiceImpl implements BidService {
                 .toList();
     }
 
-    // Client: bids on their own project only. Admin: any project.
     @Override
     @Transactional(readOnly = true)
     public List<BidResponse> getProjectBids(Long projectId) {
@@ -96,11 +107,10 @@ public class BidServiceImpl implements BidService {
                 .toList();
     }
 
-    // Freelancer: only themself. Admin: anyone.
     @Override
     @Transactional(readOnly = true)
     public List<BidResponse> getFreelancerBids(Long freelancerId) {
-        authorizationUtil.requireSelfOrAdmin(freelancerId); // authorize before looking anything up
+        authorizationUtil.requireSelfOrAdmin(freelancerId);
 
         User freelancer = userRepository.findById(freelancerId)
                 .orElseThrow(() -> new UserNotFoundException(freelancerId));
@@ -121,6 +131,8 @@ public class BidServiceImpl implements BidService {
 
     // ------------------------------------------------------- client decisions
 
+    // One transaction: the bid, its competitors, the project and the notifications
+    // all succeed together or not at all.
     @Override
     @Transactional
     public BidResponse acceptBid(Long bidId) {
@@ -130,19 +142,36 @@ public class BidServiceImpl implements BidService {
         authorizationUtil.requireProjectOwnerOrAdmin(project);
         requirePending(bid, "accepted");
 
-        // Throws unless the project can move to ASSIGNED from its current status (OPEN or IN_REVIEW)
-        workflowValidator.validate(project.getStatus(), ProjectStatus.ASSIGNED);
+        // Only one bid can ever be accepted per project
+        if (bidRepository.existsByProjectAndStatus(project, BidStatus.ACCEPTED)) {
+            throw new InvalidOperationException("This project already has an accepted bid");
+        }
 
-        // Winner -> ACCEPTED. Every other PENDING bid -> REJECTED. Withdrawn/rejected ones stay as they are.
+        // Throws unless the project can move to IN_PROGRESS from its current status (OPEN or IN_REVIEW)
+        workflowValidator.validate(project.getStatus(), ProjectStatus.IN_PROGRESS);
+
         List<Bid> projectBids = bidRepository.findByProject(project);
         for (Bid other : projectBids) {
             if (other.getId().equals(bid.getId())) {
                 other.setStatus(BidStatus.ACCEPTED);
+                notificationService.createNotification(
+                        other.getFreelancer(),
+                        NotificationType.BID_ACCEPTED,
+                        "Your bid was accepted",
+                        "Your bid on \"" + project.getTitle() + "\" was accepted. You can start working.");
             } else if (other.getStatus() == BidStatus.PENDING) {
                 other.setStatus(BidStatus.REJECTED);
+                notificationService.createNotification(
+                        other.getFreelancer(),
+                        NotificationType.BID_REJECTED,
+                        "Your bid was not selected",
+                        "The client chose another freelancer for \"" + project.getTitle() + "\".");
             }
         }
-        project.setStatus(ProjectStatus.ASSIGNED);
+
+        // Hire the freelancer and start the work. An accepted project always has an assignee.
+        project.setAssignedFreelancer(bid.getFreelancer());
+        project.setStatus(ProjectStatus.IN_PROGRESS);
 
         projectRepository.save(project);
         bidRepository.saveAll(projectBids);
@@ -156,10 +185,18 @@ public class BidServiceImpl implements BidService {
         Bid bid = findBid(bidId);
 
         authorizationUtil.requireProjectOwnerOrAdmin(bid.getProject());
-        requirePending(bid, "rejected"); // accepted / withdrawn / already rejected bids are refused
+        requirePending(bid, "rejected");
 
         bid.setStatus(BidStatus.REJECTED);
-        return bidMapper.toResponse(bidRepository.save(bid));
+        Bid saved = bidRepository.save(bid);
+
+        notificationService.createNotification(
+                bid.getFreelancer(),
+                NotificationType.BID_REJECTED,
+                "Your bid was rejected",
+                "Your bid on \"" + bid.getProject().getTitle() + "\" was rejected.");
+
+        return bidMapper.toResponse(saved);
     }
 
     // ---------------------------------------------------- freelancer decision
@@ -169,7 +206,7 @@ public class BidServiceImpl implements BidService {
     public BidResponse withdrawBid(Long bidId) {
         Bid bid = findBid(bidId);
 
-        authorizationUtil.requireBidOwner(bid); // the bid's own freelancer only
+        authorizationUtil.requireBidOwner(bid);
         requirePending(bid, "withdrawn");
 
         bid.setStatus(BidStatus.WITHDRAWN);

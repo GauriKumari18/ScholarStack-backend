@@ -9,6 +9,7 @@ import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Getter
@@ -16,7 +17,14 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
-@Table(name = "bids")
+@Table(
+        name = "bids",
+        // Backstop for the duplicate-bid check in the service: two simultaneous requests
+        // can both pass an application-level check, but only one can pass this.
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_bid_project_freelancer",
+                columnNames = {"project_id", "freelancer_id"})
+)
 public class Bid {
 
     @Id
@@ -24,8 +32,9 @@ public class Bid {
     @Column(name = "id", nullable = false, updatable = false)
     private Long id;
 
-    @Column(name = "proposed_amount", nullable = false)
-    private Double proposedAmount;
+    // Money is BigDecimal, never double
+    @Column(name = "proposed_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal proposedAmount;
 
     @Column(name = "proposal", nullable = false, columnDefinition = "TEXT")
     private String proposal;
@@ -37,14 +46,12 @@ public class Bid {
     @Column(name = "status", nullable = false, length = 50)
     private BidStatus status;
 
-    // Relationship 1: A bid belongs to one project
     @ManyToOne
-    @JoinColumn(name = "project_id")
+    @JoinColumn(name = "project_id", nullable = false)
     private Project project;
 
-    // Relationship 2: A bid belongs to one freelancer
     @ManyToOne
-    @JoinColumn(name = "freelancer_id")
+    @JoinColumn(name = "freelancer_id", nullable = false)
     private User freelancer;
 
     @CreationTimestamp
