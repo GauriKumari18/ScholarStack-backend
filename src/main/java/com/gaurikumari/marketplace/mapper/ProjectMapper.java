@@ -17,13 +17,21 @@ public class ProjectMapper {
         response.setTitle(project.getTitle());
         response.setDescription(project.getDescription());
         response.setBudget(project.getBudget());
-        response.setTechStack(String.valueOf(project.getTechStack()));
+        response.setTechStack(project.getTechStack());
         response.setExpectedDuration(project.getExpectedDuration());
         response.setComplexity(project.getComplexity());
-        response.setStatus(String.valueOf(project.getStatus()));
+        response.setStatus(project.getStatus());
         response.setClientId(project.getClient().getId());
         response.setClientName(project.getClient().getFullName());
+        response.setSubmissionDescription(project.getSubmissionDescription());
+        response.setDeliveryNotes(project.getDeliveryNotes());
+        response.setSubmittedAt(project.getSubmittedAt());
         response.setCreatedAt(project.getCreatedAt());
+
+        if (project.getAssignedFreelancer() != null) {
+            response.setAssignedFreelancerId(project.getAssignedFreelancer().getId());
+            response.setAssignedFreelancerName(project.getAssignedFreelancer().getFullName());
+        }
         return response;
     }
 

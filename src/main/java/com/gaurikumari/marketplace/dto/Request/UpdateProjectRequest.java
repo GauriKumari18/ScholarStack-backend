@@ -1,12 +1,15 @@
 package com.gaurikumari.marketplace.dto.Request;
 
 import com.gaurikumari.marketplace.enums.ProjectComplexity;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+
+import java.math.BigDecimal;
 
 @Getter
 @Setter
@@ -20,7 +23,8 @@ public class UpdateProjectRequest {
     private String description;
 
     @Positive(message = "Budget must be positive")
-    private Double budget;
+    @Digits(integer = 10, fraction = 2, message = "Budget allows up to 10 digits and 2 decimals")
+    private BigDecimal budget;
 
     private String techStack;
 

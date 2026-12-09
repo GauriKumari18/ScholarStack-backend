@@ -7,8 +7,10 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+// Deliberately flat and minimal: ids and display names only. No emails, passwords or entities.
 @Getter
 @Setter
 @NoArgsConstructor
@@ -21,7 +23,7 @@ public class ProjectResponse {
 
     private String description;
 
-    private Double budget;
+    private BigDecimal budget;
 
     private String techStack;
 
@@ -34,6 +36,16 @@ public class ProjectResponse {
     private Long clientId;
 
     private String clientName;
+
+    private Long assignedFreelancerId;
+
+    private String assignedFreelancerName;
+
+    private String submissionDescription;
+
+    private String deliveryNotes;
+
+    private LocalDateTime submittedAt;
 
     private LocalDateTime createdAt;
 
