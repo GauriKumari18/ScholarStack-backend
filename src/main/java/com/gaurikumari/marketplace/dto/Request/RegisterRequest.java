@@ -1,10 +1,10 @@
 package com.gaurikumari.marketplace.dto.Request;
 
 import com.gaurikumari.marketplace.enums.UserRole;
+import com.gaurikumari.marketplace.validation.StrongPassword;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -24,7 +24,7 @@ public class RegisterRequest {
     private String email;
 
     @NotBlank(message = "Password is required")
-    @Size(min = 8, message = "Password must be at least 8 characters long")
+    @StrongPassword
     private String password;
 
     @NotBlank(message = "College name is required")
