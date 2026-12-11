@@ -1,5 +1,6 @@
 package com.gaurikumari.marketplace.config;
 
+import com.gaurikumari.marketplace.security.AccountStatusChecker;
 import com.gaurikumari.marketplace.security.CustomUserDetailsService;
 import com.gaurikumari.marketplace.security.JwtAuthFilter;
 import lombok.RequiredArgsConstructor;
@@ -25,12 +26,15 @@ public class SecurityConfig {
     private final JwtAuthFilter jwtAuthFilter;
     private final CustomUserDetailsService userDetailsService;
     private final PasswordEncoder passwordEncoder; // single bean from PasswordConfig
+    private final AccountStatusChecker accountStatusChecker;
 
     @Bean
     public AuthenticationProvider authenticationProvider() {
-        DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider(userDetailsService);
-        authProvider.setPasswordEncoder(passwordEncoder);
-        return authProvider;
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
+        provider.setPasswordEncoder(passwordEncoder);
+        provider.setPreAuthenticationChecks(user -> { });
+        provider.setPostAuthenticationChecks(accountStatusChecker);
+        return provider;
     }
 
     @Bean
