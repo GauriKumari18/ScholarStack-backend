@@ -56,9 +56,19 @@ public class User {
     private UserRole role;
 
     // Admin-controlled. Disabled accounts can't log in and existing tokens stop working.
-    // The DB default lets Hibernate add this column to a table that already has rows.
     @Column(name = "enabled", nullable = false, columnDefinition = "BOOLEAN DEFAULT TRUE")
     private boolean enabled = true;
+
+    // Must be true before the account can log in. New accounts start false.
+
+    @Column(name = "email_verified", nullable = false, columnDefinition = "BOOLEAN DEFAULT TRUE")
+    private boolean emailVerified = false;
+
+    // Bumped on every password change/reset.
+    // A JWT carries the version it was issued with;
+    // a mismatch means the token was revoked.
+    @Column(name = "token_version", nullable = false, columnDefinition = "INTEGER DEFAULT 0")
+    private int tokenVersion = 0;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

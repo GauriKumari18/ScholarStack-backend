@@ -18,6 +18,7 @@ import java.util.Date;
 public class JwtService {
 
     private static final int MIN_KEY_BYTES = 32; // 256 bits
+    private static final String TOKEN_VERSION_CLAIM = "tv";
 
     private final Key signingKey;
     private final long expirationMs;
@@ -39,11 +40,12 @@ public class JwtService {
         this.expirationMs = expirationMs;
     }
 
-    // Subject = email, plus issued-at and expiration. Nothing else.
+    // Subject = email, issued-at, expiration, and the user's token version
     public String generateToken(UserDetails userDetails) {
         Date now = new Date();
         return Jwts.builder()
                 .setSubject(userDetails.getUsername())
+                .claim(TOKEN_VERSION_CLAIM, tokenVersionOf(userDetails))
                 .setIssuedAt(now)
                 .setExpiration(new Date(now.getTime() + expirationMs))
                 .signWith(signingKey, SignatureAlgorithm.HS256)
@@ -58,11 +60,12 @@ public class JwtService {
         return parseClaims(token).getExpiration();
     }
 
-    // True only if the token belongs to this user, is correctly signed, and has not expired
+    // Valid = right user, correctly signed, not expired, and not revoked by a password change/reset
     public boolean isTokenValid(String token, UserDetails userDetails) {
         try {
             return extractUsername(token).equals(userDetails.getUsername())
-                    && !extractExpiration(token).before(new Date());
+                    && !extractExpiration(token).before(new Date())
+                    && extractTokenVersion(token) == tokenVersionOf(userDetails);
         } catch (JwtException | IllegalArgumentException e) {
             return false;
         }
@@ -74,13 +77,22 @@ public class JwtService {
             parseClaims(token);
             return true;
         } catch (ExpiredJwtException e) {
-            return true; // signature is checked before expiry
+            return true;
         } catch (JwtException | IllegalArgumentException e) {
             return false;
         }
     }
 
-    // Parsing verifies the signature and expiry; throws JwtException if either fails
+    // Tokens issued before this claim existed count as -1, so they are rejected (one forced re-login)
+    private int extractTokenVersion(String token) {
+        Integer version = parseClaims(token).get(TOKEN_VERSION_CLAIM, Integer.class);
+        return version == null ? -1 : version;
+    }
+
+    private int tokenVersionOf(UserDetails userDetails) {
+        return userDetails instanceof CustomUserDetails details ? details.getUser().getTokenVersion() : 0;
+    }
+
     private Claims parseClaims(String token) {
         return Jwts.parser()
                 .setSigningKey(signingKey)
